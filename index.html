@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Dota 2 Драфт v2</title>
+<title>Dota 2 Драфт v3</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
 :root{--bg:#14161a;--card:#1e2127;--line:#2c3038;--txt:#e8e6e1;--dim:#8d929b;--rad:#4caf6a;--dire:#d9534f;--acc:#e0a63a}
@@ -13,8 +13,10 @@ body{margin:0;background:var(--bg);color:var(--txt);font:15px/1.4 system-ui,sans
 .tabs button{flex:1;padding:10px;border:1px solid var(--line);background:var(--card);color:var(--dim);border-radius:10px;font-size:15px}
 .tabs button.on{color:var(--txt);border-color:var(--acc)}
 h3{margin:14px 0 8px;font-size:15px}
+.patch{color:var(--dim);font-size:13px;margin:0 0 4px}
 .row{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}
-.slot{aspect-ratio:1/1;background:var(--card);border:2px dashed var(--line);border-radius:8px;overflow:hidden;position:relative;display:flex;align-items:center;justify-content:center;color:var(--dim);font-size:24px}
+.cell{text-align:center;font-size:11px;color:var(--dim)}
+.slot{aspect-ratio:1/1;background:var(--card);border:2px dashed var(--line);border-radius:8px;overflow:hidden;position:relative;display:flex;align-items:center;justify-content:center;color:var(--dim);font-size:24px;margin-bottom:2px}
 .slot img{width:100%;height:100%;object-fit:cover;object-position:center top}
 .slot.a,.slot.d{border:2px solid var(--rad)}.slot.b,.slot.c{border:2px solid var(--dire)}
 .slot.empty{border-style:dashed}
@@ -23,13 +25,15 @@ h3{margin:14px 0 8px;font-size:15px}
 .bar i{display:block;height:100%;background:var(--rad);transition:width .3s}
 .res{display:flex;justify-content:space-between;font-weight:600}
 .note{color:var(--dim);font-size:13px;margin-top:6px}
-.list{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.list{display:flex;flex-direction:column;gap:6px;margin-top:6px}
 .item{display:flex;align-items:center;gap:12px;background:var(--card);border-radius:8px;padding:6px}
 .item img{width:56px;height:56px;object-fit:cover;object-position:center top;border-radius:6px}
 .item b{margin-left:auto;color:var(--rad);padding-right:6px}
 .btn{width:100%;margin-top:12px;padding:12px;border:0;border-radius:10px;background:var(--acc);color:#1a1405;font-weight:700;font-size:15px}
+.btn.alt{background:var(--card);color:var(--txt);margin-top:8px}
 #picker{position:fixed;inset:0;background:var(--bg);z-index:10;display:none;flex-direction:column;padding:10px}
-#picker input{padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--txt);font-size:16px;margin-bottom:8px}
+#picker input{padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--txt);font-size:16px;margin-bottom:6px}
+#ptitle{font-size:14px;color:var(--dim);margin-bottom:6px}
 #grid{overflow-y:auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:max-content;gap:8px;flex:1;min-height:0;align-content:start}
 #grid div{background:var(--card);border-radius:8px;overflow:hidden;font-size:13px;text-align:center;padding-bottom:6px}
 #grid div.off{opacity:.25}
@@ -42,6 +46,7 @@ h3{margin:14px 0 8px;font-size:15px}
   <button id="t1" class="on">Сравнение</button>
   <button id="t2">Контрпик</button>
 </div>
+<p class="patch" id="patchInfo"></p>
 
 <section id="p1">
   <h3>Твоя команда</h3><div class="row" id="rowA"></div>
@@ -51,52 +56,67 @@ h3{margin:14px 0 8px;font-size:15px}
 </section>
 
 <section id="p2" class="hide">
-  <h3>Враги</h3><div class="row" id="rowC"></div>
+  <h3>Враги по ролям</h3><div class="row" id="rowC"></div>
   <h3>Твои союзники (необязательно)</h3><div class="row" id="rowD"></div>
-  <p class="note">Союзники исключаются из подбора, чтобы герои не повторялись.</p>
-  <button class="btn" id="rec">Подобрать героя</button>
+  <p class="note">Если роль у союзников занята, для неё подбор не показывается.</p>
+  <button class="btn" id="rec">Подобрать героев по ролям</button>
   <div id="recOut"></div>
 </section>
 
 <div id="picker">
+  <div id="ptitle"></div>
   <input id="q" placeholder="Поиск героя" autocomplete="off">
   <div id="grid"></div>
-  <button class="btn" id="close" style="background:var(--card);color:var(--txt)">Закрыть</button>
+  <button class="btn alt" id="all">Показать всех героев</button>
+  <button class="btn alt" id="close">Закрыть</button>
 </div>
 
 <script>
+// ===== Настройки патча (меняй при выходе нового патча) =====
+const PATCH = {name: "7.42", start: "2026-11-18T00:00:00Z"};
+const SAMPLE = 150000;     // сколько последних матчей патча брать
+// ==========================================================
 const tg = window.Telegram?.WebApp; tg?.ready(); tg?.expand();
 const API = "https://api.opendota.com/api";
 const CDN = "https://cdn.cloudflare.steamstatic.com";
 const $ = id => document.getElementById(id);
+const ROLE = ["Керри", "Мид", "Хард", "Саппорт 4", "Саппорт 5"];
+
+// Позиции героев (1 керри, 2 мид, 3 хард, 4 и 5 саппорты). Нет в списке — определяется по ролям OpenDota.
+const POS = {abaddon:45,alchemist:12,ancient_apparition:5,antimage:1,arc_warden:12,axe:3,bane:5,batrider:23,beastmaster:3,bloodseeker:1,bounty_hunter:4,brewmaster:3,bristleback:3,broodmother:23,centaur:3,chaos_knight:13,chen:5,clinkz:12,rattletrap:34,crystal_maiden:5,dark_seer:3,dark_willow:4,dawnbreaker:34,dazzle:45,death_prophet:23,disruptor:45,doom_bringer:3,dragon_knight:23,drow_ranger:1,earth_spirit:4,earthshaker:34,elder_titan:45,ember_spirit:2,enchantress:45,enigma:34,faceless_void:13,grimstroke:45,gyrocopter:14,hoodwink:4,huskar:12,invoker:2,jakiro:45,juggernaut:1,keeper_of_the_light:245,kunkka:23,legion_commander:3,leshrac:2,lich:45,life_stealer:1,lina:124,lion:45,lone_druid:12,luna:1,lycan:13,magnataur:34,marci:34,mars:3,medusa:1,meepo:1,mirana:24,monkey_king:1,morphling:1,muerta:12,naga_siren:15,furion:34,necrolyte:23,night_stalker:34,nyx_assassin:4,ogre_magi:45,omniknight:35,oracle:5,obsidian_destroyer:2,pangolier:23,phantom_assassin:1,phantom_lancer:1,phoenix:34,primal_beast:3,puck:2,pudge:34,pugna:25,queenofpain:2,razor:13,riki:14,ringmaster:45,rubick:4,sand_king:34,shadow_demon:45,nevermore:2,shadow_shaman:45,silencer:45,skywrath_mage:45,slardar:3,slark:1,snapfire:45,sniper:12,spectre:1,spirit_breaker:34,storm_spirit:2,sven:1,techies:45,templar_assassin:12,terrorblade:1,tidehunter:3,shredder:23,tinker:2,tiny:24,treant:45,troll_warlord:1,tusk:4,abyssal_underlord:3,undying:45,ursa:1,vengefulspirit:45,venomancer:34,viper:23,visage:24,void_spirit:2,warlock:45,weaver:1,windrunner:234,winter_wyvern:45,wisp:45,witch_doctor:45,skeleton_king:13,zuus:24,kez:12,largo:45};
 
 let heroes = {};
-// a,b — вкладка 1; c,d — вкладка 2 (полностью независимые)
 const team = {a: Array(5).fill(null), b: Array(5).fill(null), c: Array(5).fill(null), d: Array(5).fill(null)};
 const group = {a: ["a", "b"], b: ["a", "b"], c: ["c", "d"], d: ["c", "d"]};
 const cache = {};
-let target = null;
+let target = null, showAll = false;
 
-function imgTag(h, cls = "") {
-  const short = h.key;
-  const vert = `${CDN}/apps/dota2/images/heroes/${short}_vert.jpg`;
-  return `<img ${cls} src="${vert}" alt="${h.name}" loading="lazy" onerror="this.onerror=null;this.src='${h.img}'">`;
+function rolesFor(h, attrs) {
+  if (POS[h]) return String(POS[h]).split("").map(Number);
+  if (attrs?.includes("Support")) return [4, 5];
+  if (attrs?.includes("Carry")) return [1];
+  return [2, 3];
+}
+function imgTag(h) {
+  const vert = `${CDN}/apps/dota2/images/heroes/${h.key}_vert.jpg`;
+  return `<img src="${vert}" alt="${h.name}" onerror="this.onerror=null;this.src='${h.img}'">`;
 }
 
 async function init() {
   try {
     const r = await fetch(API + "/heroStats");
-    (await r.json()).forEach(h => heroes[h.id] = {
-      id: h.id, name: h.localized_name, img: CDN + h.img,
-      key: h.name.replace("npc_dota_hero_", "")
+    (await r.json()).forEach(h => {
+      const key = h.name.replace("npc_dota_hero_", "");
+      heroes[h.id] = {id: h.id, name: h.localized_name, img: CDN + h.img, key, pos: rolesFor(key, h.roles)};
     });
   } catch (e) { document.body.insertAdjacentHTML("beforeend", "<p>Не удалось загрузить героев. Проверь интернет или VPN.</p>"); }
+  $("patchInfo").textContent = `Статистика патча ${PATCH.name}`;
   draw();
 }
 
 function slotHTML(side, i) {
   const h = heroes[team[side][i]];
-  return `<div class="slot ${side} ${h ? "" : "empty"}" data-s="${side}" data-i="${i}">${h ? imgTag(h) + '<span class="x">×</span>' : "+"}</div>`;
+  return `<div class="cell"><div class="slot ${side} ${h ? "" : "empty"}" data-s="${side}" data-i="${i}">${h ? imgTag(h) + '<span class="x">×</span>' : "+"}</div>${ROLE[i]}</div>`;
 }
 function draw() {
   for (const s of ["a", "b", "c", "d"])
@@ -106,17 +126,20 @@ document.addEventListener("click", e => {
   const s = e.target.closest(".slot"); if (!s) return;
   const side = s.dataset.s, i = +s.dataset.i;
   if (team[side][i] && e.target.classList.contains("x")) { team[side][i] = null; draw(); return; }
-  target = {side, idx: i}; openPicker();
+  target = {side, idx: i}; showAll = false; openPicker();
 });
 
 function openPicker() { $("picker").style.display = "flex"; $("q").value = ""; renderGrid(); }
 $("close").onclick = () => $("picker").style.display = "none";
+$("all").onclick = () => { showAll = !showAll; renderGrid(); };
 $("q").oninput = renderGrid;
 function renderGrid() {
-  const q = $("q").value.toLowerCase();
+  const q = $("q").value.toLowerCase(), p = target.idx + 1;
   const used = new Set(group[target.side].flatMap(s => team[s]).filter(Boolean));
+  $("ptitle").textContent = showAll || q ? "Все герои" : `Герои для роли: ${ROLE[target.idx]}`;
+  $("all").textContent = showAll ? "Только для этой роли" : "Показать всех героев";
   $("grid").innerHTML = Object.values(heroes)
-    .filter(h => h.name.toLowerCase().includes(q))
+    .filter(h => h.name.toLowerCase().includes(q) && (q || showAll || h.pos.includes(p)))
     .sort((x, y) => x.name.localeCompare(y.name))
     .map(h => `<div data-id="${h.id}" class="${used.has(h.id) ? "off" : ""}">${imgTag(h)}<span>${h.name}</span></div>`).join("");
 }
@@ -126,14 +149,47 @@ $("grid").onclick = e => {
   $("picker").style.display = "none"; draw();
 };
 
-async function matchups(id) {
-  if (cache[id]) return cache[id];
-  const r = await fetch(`${API}/heroes/${id}/matchups`);
-  if (!r.ok) throw new Error("HTTP " + r.status);
-  const data = await r.json();
-  if (!Array.isArray(data)) throw new Error("bad data");
-  return cache[id] = data;
+// ===== Статистика: матчапы за текущий патч (OpenDota explorer), запасной вариант — за всё время =====
+// Возвращает {src, data: {enemyId: {heroId: {g: игр, w: побед героя против enemy}}}}
+async function getStats(E) {
+  const key = [...E].sort().join(",");
+  if (cache[key]) return cache[key];
+  let res;
+  try { res = {src: "patch", data: await fromPatch(E)}; }
+  catch (e) { res = {src: "all", data: await fromAllTime(E)}; }
+  return cache[key] = res;
 }
+async function fromPatch(E) {
+  const ts = Math.floor(Date.parse(PATCH.start) / 1000), L = E.join(",");
+  const sql = `WITH m AS (SELECT radiant_win, radiant_team r, dire_team d FROM public_matches
+    WHERE start_time >= ${ts} AND lobby_type = 7 AND game_mode = 22 ORDER BY start_time DESC LIMIT ${SAMPLE})
+    SELECT e AS enemy, c AS hero, count(*) AS games, sum(w) AS wins FROM (
+      SELECT e, unnest(m.d) AS c, (NOT m.radiant_win)::int AS w FROM m, unnest(ARRAY[${L}]) AS e WHERE e = ANY(m.r)
+      UNION ALL
+      SELECT e, unnest(m.r) AS c, m.radiant_win::int AS w FROM m, unnest(ARRAY[${L}]) AS e WHERE e = ANY(m.d)
+    ) t GROUP BY e, c`;
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 40000);
+  const r = await fetch(`${API}/explorer?sql=${encodeURIComponent(sql)}`, {signal: ctl.signal});
+  clearTimeout(t);
+  const j = await r.json();
+  if (!r.ok || !Array.isArray(j.rows) || !j.rows.length) throw new Error("no patch data");
+  const data = {};
+  j.rows.forEach(x => { (data[x.enemy] ||= {})[x.hero] = {g: +x.games, w: +x.wins}; });
+  return data;
+}
+async function fromAllTime(E) {
+  const data = {};
+  await Promise.all(E.map(async e => {
+    const r = await fetch(`${API}/heroes/${e}/matchups`);
+    const list = await r.json();
+    if (!r.ok || !Array.isArray(list)) throw new Error("HTTP " + r.status);
+    data[e] = {};
+    list.forEach(x => data[e][x.hero_id] = {g: x.games_played, w: x.games_played - x.wins});
+  }));
+  return data;
+}
+const prob = s => ((s?.w || 0) + 10) / ((s?.g || 0) + 20);   // сглаживание, чтобы мало игр не давали 0% и 100%
+const srcNote = src => src === "patch" ? `Данные патча ${PATCH.name}.` : `Данные за патч получить не удалось, показана статистика за всё время.`;
 
 function tab(n) {
   $("p1").classList.toggle("hide", n !== 1); $("p2").classList.toggle("hide", n !== 2);
@@ -141,49 +197,45 @@ function tab(n) {
 }
 $("t1").onclick = () => tab(1); $("t2").onclick = () => tab(2);
 
-// Вкладка 1
+// ===== Вкладка 1 =====
 $("cmp").onclick = async () => {
   const A = team.a.filter(Boolean), B = team.b.filter(Boolean), out = $("cmpOut");
   if (!A.length || !B.length) { out.innerHTML = '<p class="note">Выбери героев в обеих командах.</p>'; return; }
-  out.innerHTML = '<p class="note">Считаю…</p>';
+  out.innerHTML = `<p class="note">Считаю по патчу ${PATCH.name}, это может занять до 30 секунд…</p>`;
   try {
-    const all = await Promise.all(A.map(matchups));
-    let sum = 0, n = 0;
-    A.forEach((a, k) => B.forEach(b => {
-      const x = all[k].find(r => r.hero_id === b);
-      if (x && x.games_played > 20) { sum += x.wins / x.games_played; n++; }
-    }));
-    if (!n) { out.innerHTML = '<p class="note">Мало данных по этим парам.</p>'; return; }
+    const {src, data} = await getStats(B);
+    let sum = 0, n = 0, games = 0;
+    A.forEach(a => B.forEach(b => { const s = data[b]?.[a]; sum += prob(s); n++; games += s?.g || 0; }));
     const pa = Math.round(sum / n * 1000) / 10, pb = Math.round((100 - pa) * 10) / 10;
     out.innerHTML = `<div class="bar"><i style="width:${pa}%"></i></div>
       <div class="res"><span style="color:var(--rad)">${pa}%</span><span style="color:var(--dire)">${pb}%</span></div>
-      <p class="note">Средний винрейт героев твоей команды против героев врагов по статистике OpenDota. Только матчапы, без синергии и линий.</p>`;
-  } catch (e) { out.innerHTML = `<p class="note">Ошибка запроса к OpenDota (${e.message}). Подожди минуту и нажми ещё раз.</p>`; }
+      <p class="note">${srcNote(src)} Выборка: ${games} игр по парам героев. Только матчапы, без синергии и линий.</p>`;
+  } catch (e) { out.innerHTML = `<p class="note">Ошибка запроса (${e.message}). Подожди минуту и нажми ещё раз.</p>`; }
 };
 
-// Вкладка 2
+// ===== Вкладка 2 =====
 $("rec").onclick = async () => {
   const E = team.c.filter(Boolean), out = $("recOut");
   if (!E.length) { out.innerHTML = '<p class="note">Выбери хотя бы одного вражеского героя.</p>'; return; }
-  out.innerHTML = '<p class="note">Считаю…</p>';
+  out.innerHTML = `<p class="note">Считаю по патчу ${PATCH.name}, это может занять до 30 секунд…</p>`;
   try {
     const banned = new Set([...team.c, ...team.d].filter(Boolean));
-    const all = await Promise.all(E.map(matchups));
-    const score = {}, cnt = {};
-    all.forEach(list => list.forEach(r => {
-      if (banned.has(r.hero_id) || r.games_played < 20) return;
-      // r.wins — победы врага против r.hero_id, у кандидата это 1 - wins/games
-      score[r.hero_id] = (score[r.hero_id] || 0) + (1 - r.wins / r.games_played);
-      cnt[r.hero_id] = (cnt[r.hero_id] || 0) + 1;
-    }));
-    const top = Object.keys(score).filter(id => cnt[id] === E.length && heroes[id])
-      .map(id => ({h: heroes[id], p: score[id] / E.length * 100}))
-      .sort((x, y) => y.p - x.p).slice(0, 10);
-    if (!top.length) { out.innerHTML = '<p class="note">Не нашлось героев с достаточной статистикой.</p>'; return; }
-    out.innerHTML = '<div class="list">' + top.map(x =>
-      `<div class="item">${imgTag(x.h)}<span>${x.h.name}</span><b>${x.p.toFixed(1)}%</b></div>`).join("") + "</div>" +
-      '<p class="note">Процент — средний винрейт героя против выбранных врагов.</p>';
-  } catch (e) { out.innerHTML = `<p class="note">Ошибка запроса к OpenDota (${e.message}). Подожди минуту и нажми ещё раз.</p>`; }
+    const {src, data} = await getStats(E);
+    const scored = Object.values(heroes).filter(h => !banned.has(h.id)).map(h => {
+      let sum = 0, g = 0;
+      E.forEach(e => { const s = data[e]?.[h.id]; sum += prob(s); g += s?.g || 0; });
+      return {h, p: sum / E.length * 100, g};
+    });
+    let html = "";
+    for (let p = 1; p <= 5; p++) {
+      html += `<h3>${ROLE[p - 1]}</h3>`;
+      if (team.d[p - 1]) { html += `<p class="note">Роль занята: ${heroes[team.d[p - 1]].name}.</p>`; continue; }
+      const top = scored.filter(x => x.h.pos.includes(p)).sort((x, y) => y.p - x.p).slice(0, 3);
+      html += '<div class="list">' + top.map(x =>
+        `<div class="item">${imgTag(x.h)}<span>${x.h.name}<br><small style="color:var(--dim)">${x.g} игр</small></span><b>${x.p.toFixed(1)}%</b></div>`).join("") + "</div>";
+    }
+    out.innerHTML = html + `<p class="note">${srcNote(src)} Процент — средний винрейт героя против выбранных врагов.</p>`;
+  } catch (e) { out.innerHTML = `<p class="note">Ошибка запроса (${e.message}). Подожди минуту и нажми ещё раз.</p>`; }
 };
 
 init();
