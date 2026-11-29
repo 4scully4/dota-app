@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Dota 2 Драфт</title>
+<title>Dota 2 Драфт v2</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
 :root{--bg:#14161a;--card:#1e2127;--line:#2c3038;--txt:#e8e6e1;--dim:#8d929b;--rad:#4caf6a;--dire:#d9534f;--acc:#e0a63a}
@@ -30,10 +30,10 @@ h3{margin:14px 0 8px;font-size:15px}
 .btn{width:100%;margin-top:12px;padding:12px;border:0;border-radius:10px;background:var(--acc);color:#1a1405;font-weight:700;font-size:15px}
 #picker{position:fixed;inset:0;background:var(--bg);z-index:10;display:none;flex-direction:column;padding:10px}
 #picker input{padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--txt);font-size:16px;margin-bottom:8px}
-#grid{overflow:auto;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;flex:1;align-content:start}
-#grid div{background:var(--card);border-radius:8px;overflow:hidden;font-size:12px;text-align:center;padding-bottom:4px}
+#grid{overflow-y:auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:max-content;gap:8px;flex:1;min-height:0;align-content:start}
+#grid div{background:var(--card);border-radius:8px;overflow:hidden;font-size:13px;text-align:center;padding-bottom:6px}
 #grid div.off{opacity:.25}
-#grid img{width:100%;aspect-ratio:1/1;object-fit:cover;object-position:center top;display:block;margin-bottom:3px}
+#grid img{width:100%;height:auto;aspect-ratio:1/1;min-height:90px;object-fit:cover;object-position:center top;display:block;margin-bottom:4px;background:#2c3038}
 .hide{display:none}
 </style>
 </head>
