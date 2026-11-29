@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Dota 2 Драфт v3</title>
+<title>Dota 2 Драфт v4</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
 :root{--bg:#14161a;--card:#1e2127;--line:#2c3038;--txt:#e8e6e1;--dim:#8d929b;--rad:#4caf6a;--dire:#d9534f;--acc:#e0a63a}
@@ -15,7 +15,8 @@ body{margin:0;background:var(--bg);color:var(--txt);font:15px/1.4 system-ui,sans
 h3{margin:14px 0 8px;font-size:15px}
 .patch{color:var(--dim);font-size:13px;margin:0 0 4px}
 .row{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}
-.cell{text-align:center;font-size:11px;color:var(--dim)}
+.cell{text-align:center;font-size:12px;font-weight:600;color:var(--txt);line-height:1.2;min-width:0}
+.cell span.lbl{display:block;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:clip}
 .slot{aspect-ratio:1/1;background:var(--card);border:2px dashed var(--line);border-radius:8px;overflow:hidden;position:relative;display:flex;align-items:center;justify-content:center;color:var(--dim);font-size:24px;margin-bottom:2px}
 .slot img{width:100%;height:100%;object-fit:cover;object-position:center top}
 .slot.a,.slot.d{border:2px solid var(--rad)}.slot.b,.slot.c{border:2px solid var(--dire)}
@@ -81,6 +82,7 @@ const API = "https://api.opendota.com/api";
 const CDN = "https://cdn.cloudflare.steamstatic.com";
 const $ = id => document.getElementById(id);
 const ROLE = ["Керри", "Мид", "Хард", "Саппорт 4", "Саппорт 5"];
+const SHORT = ["Керри", "Мид", "Хард", "Сап 4", "Сап 5"];
 
 // Позиции героев (1 керри, 2 мид, 3 хард, 4 и 5 саппорты). Нет в списке — определяется по ролям OpenDota.
 const POS = {abaddon:45,alchemist:12,ancient_apparition:5,antimage:1,arc_warden:12,axe:3,bane:5,batrider:23,beastmaster:3,bloodseeker:1,bounty_hunter:4,brewmaster:3,bristleback:3,broodmother:23,centaur:3,chaos_knight:13,chen:5,clinkz:12,rattletrap:34,crystal_maiden:5,dark_seer:3,dark_willow:4,dawnbreaker:34,dazzle:45,death_prophet:23,disruptor:45,doom_bringer:3,dragon_knight:23,drow_ranger:1,earth_spirit:4,earthshaker:34,elder_titan:45,ember_spirit:2,enchantress:45,enigma:34,faceless_void:13,grimstroke:45,gyrocopter:14,hoodwink:4,huskar:12,invoker:2,jakiro:45,juggernaut:1,keeper_of_the_light:245,kunkka:23,legion_commander:3,leshrac:2,lich:45,life_stealer:1,lina:124,lion:45,lone_druid:12,luna:1,lycan:13,magnataur:34,marci:34,mars:3,medusa:1,meepo:1,mirana:24,monkey_king:1,morphling:1,muerta:12,naga_siren:15,furion:34,necrolyte:23,night_stalker:34,nyx_assassin:4,ogre_magi:45,omniknight:35,oracle:5,obsidian_destroyer:2,pangolier:23,phantom_assassin:1,phantom_lancer:1,phoenix:34,primal_beast:3,puck:2,pudge:34,pugna:25,queenofpain:2,razor:13,riki:14,ringmaster:45,rubick:4,sand_king:34,shadow_demon:45,nevermore:2,shadow_shaman:45,silencer:45,skywrath_mage:45,slardar:3,slark:1,snapfire:45,sniper:12,spectre:1,spirit_breaker:34,storm_spirit:2,sven:1,techies:45,templar_assassin:12,terrorblade:1,tidehunter:3,shredder:23,tinker:2,tiny:24,treant:45,troll_warlord:1,tusk:4,abyssal_underlord:3,undying:45,ursa:1,vengefulspirit:45,venomancer:34,viper:23,visage:24,void_spirit:2,warlock:45,weaver:1,windrunner:234,winter_wyvern:45,wisp:45,witch_doctor:45,skeleton_king:13,zuus:24,kez:12,largo:45};
@@ -116,7 +118,7 @@ async function init() {
 
 function slotHTML(side, i) {
   const h = heroes[team[side][i]];
-  return `<div class="cell"><div class="slot ${side} ${h ? "" : "empty"}" data-s="${side}" data-i="${i}">${h ? imgTag(h) + '<span class="x">×</span>' : "+"}</div>${ROLE[i]}</div>`;
+  return `<div class="cell"><div class="slot ${side} ${h ? "" : "empty"}" data-s="${side}" data-i="${i}">${h ? imgTag(h) + '<span class="x">×</span>' : "+"}</div><span class="lbl">${SHORT[i]}</span></div>`;
 }
 function draw() {
   for (const s of ["a", "b", "c", "d"])
